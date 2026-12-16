@@ -1,0 +1,97 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>GridWave — Grid Bot Paper Trading</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#0b0e14;color:#e8ecf3}
+a{color:#f0b90b}.wrap{display:flex;min-height:100vh}
+aside{display:none;width:240px;background:#11161f;border-right:1px solid #222a38;padding:20px 16px;flex-direction:column;gap:8px}
+.logo{font-size:26px;font-weight:900}.logo span{color:#f0b90b}.tag{color:#8a94a6;font-size:12px;margin-bottom:16px}
+.nav{padding:12px;border-radius:10px;color:#c6cdd9;text-decoration:none;font-weight:600}.nav.on{background:#1c2431;color:#fff}
+main{flex:1;padding:calc(14px + env(safe-area-inset-top)) 14px 92px;max-width:1100px;margin:auto;width:100%}
+h1{font-size:24px;margin:4px 0}.sub{color:#8a94a6;font-size:13px}
+.banner{background:#3a2b00;border:1px solid #f0b90b;color:#ffe08a;padding:10px 12px;border-radius:12px;font-size:13px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.card{background:#141a25;border:1px solid #222a38;border-radius:16px;padding:14px}
+.big{font-size:28px;font-weight:900}.lbl{color:#8a94a6;font-size:11px;text-transform:uppercase;letter-spacing:.08em}
+.up{color:#16c784}.down{color:#ea3943}canvas{width:100%;height:180px;display:block}
+label{font-size:12px;color:#8a94a6;display:block;margin:10px 0 4px}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #2a3446;background:#0b0e14;color:#fff;font-size:16px}
+button{border:0;border-radius:12px;padding:14px;font-weight:800;font-size:15px;cursor:pointer;width:100%}
+.start{background:#16c784;color:#04150c}.stop{background:#ea3943;color:#fff}.ghost{background:#1c2431;color:#fff}
+.row{display:flex;gap:10px;margin-top:12px}.row>*{flex:1}
+.level{display:flex;justify-content:space-between;padding:8px 10px;border-radius:8px;font-size:13px}
+.level.buy{background:rgba(22,199,132,.12)}.level.sell{background:rgba(234,57,67,.12)}.level.now{outline:1px solid #f0b90b}
+.log{font-size:13px;max-height:260px;overflow:auto}.log div{padding:8px 0;border-bottom:1px solid #1e2635}
+nav.bottom{position:fixed;left:0;right:0;bottom:0;background:#11161fee;backdrop-filter:blur(8px);display:flex;padding:8px 8px calc(8px + env(safe-area-inset-bottom));border-top:1px solid #222a38}
+nav.bottom a{flex:1;text-align:center;color:#c6cdd9;text-decoration:none;font-size:11px;padding:8px 2px}nav.bottom a.on{color:#f0b90b}
+@media(min-width:900px){aside{display:flex}nav.bottom{display:none}main{padding:28px}.grid{grid-template-columns:repeat(4,1fr)}.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:14px}h1{font-size:32px}}
+</style></head><body><div class="wrap">
+<aside><div class="logo">GRID<span>WAVE</span></div><div class="tag">Grid bot · paper trading</div>
+<a class="nav on" href="#top">Dashboard</a><a class="nav" href="#settings">Bot Settings</a><a class="nav" href="#levels">Grid Levels</a><a class="nav" href="#log">Trade Log</a>
+<div class="tag" style="margin-top:auto">Paper only. No real money, no exchange account, no API key needed.</div></aside>
+<main id="top"><h1>Grid Bot <span style="color:#f0b90b">BTC/USDT</span></h1>
+<div class="sub">Live price · automatic buy-low / sell-high grid · paper balance</div>
+<div class="banner">⚠️ <b>Paper trading only</b> — simulated money. This does not trade real funds and profit is not guaranteed. Grid bots can lose money in real markets, especially in strong trends.</div>
+<div class="grid">
+<div class="card"><div class="lbl">BTC live price</div><div class="big" id="price">—</div><div id="chg" class="sub">connecting…</div></div>
+<div class="card"><div class="lbl">Paper balance (USDT)</div><div class="big" id="bal">—</div><div class="sub" id="btcbal"></div></div>
+<div class="card"><div class="lbl">Total value</div><div class="big" id="equity">—</div><div class="sub" id="pnl"></div></div>
+<div class="card"><div class="lbl">Bot status</div><div class="big" id="status">Stopped</div><div class="sub" id="trades">0 trades</div></div>
+</div>
+<div class="cols" style="margin-top:14px">
+<div>
+<div class="card"><div class="lbl">Price + profit chart</div><canvas id="chart" width="800" height="360"></canvas></div>
+<div class="card" id="levels" style="margin-top:14px"><div class="lbl">Grid levels</div><div id="levelList" style="margin-top:8px"></div></div>
+<div class="card" id="log" style="margin-top:14px"><div class="lbl">Trade log</div><div class="log" id="logList"><div>No trades yet. Press Start Bot.</div></div></div>
+</div>
+<div class="card" id="settings"><div class="lbl">Bot settings</div>
+<label>Capital (USDT paper)</label><input id="cap" type="number" value="1000" min="10">
+<label>Number of grids</label><input id="grids" type="number" value="10" min="2" max="50">
+<label>Range ± % around price</label><input id="range" type="number" value="5" min="1" max="50" step="0.5">
+<div class="row"><button class="start" id="startBtn">▶ Start Bot</button><button class="stop" id="stopBtn">■ Stop</button></div>
+<div class="row"><button class="ghost" id="resetBtn">Reset paper account</button></div>
+<p class="sub">How it works: the bot splits your capital across grid levels. When price falls to a buy level it buys BTC (paper); when price rises to the next sell level it sells. Each completed round trip locks a small grid profit — if price keeps moving sideways inside your range.</p>
+</div></div></main></div>
+<nav class="bottom"><a class="on" href="#top">Home</a><a href="#settings">Bot</a><a href="#levels">Grids</a><a href="#log">Trades</a></nav>
+<script>
+const $=id=>document.getElementById(id),fmt=n=>'$'+Number(n).toLocaleString(undefined,{maximumFractionDigits:2});
+let S=JSON.parse(localStorage.getItem('gridwave')||'null')||{usdt:1000,btc:0,cap:1000,running:false,levels:[],log:[],trades:0,realized:0};
+let price=0,firstPrice=0,hist=[],eqHist=[];
+function save(){localStorage.setItem('gridwave',JSON.stringify(S))}
+function buildLevels(){const g=+$('grids').value,r=+$('range').value/100,lo=price*(1-r),hi=price*(1+r);S.levels=[];
+for(let i=0;i<=g;i++){const p=lo+(hi-lo)*i/g;S.levels.push({p,side:p<price?'buy':'sell',filled:false})}renderLevels()}
+function renderLevels(){$('levelList').innerHTML=S.levels.slice().reverse().map(l=>{
+const now=price&&Math.abs(l.p-price)/price<0.002;return `<div class="level ${l.side} ${now?'now':''}"><span>${l.side==='buy'?'🟢 BUY':'🔴 SELL'}</span><b>${fmt(l.p)}</b><span>${l.filled?'filled':'waiting'}</span></div>`}).join('')||'<div class=sub>Start bot to build grid</div>'}
+function log(msg){S.log.unshift(new Date().toLocaleTimeString()+' — '+msg);S.log=S.log.slice(0,80);
+$('logList').innerHTML=S.log.map(x=>`<div>${x}</div>`).join('')}
+function render(){ $('price').textContent=price?fmt(price):'—';
+if(firstPrice&&price){const c=(price-firstPrice)/firstPrice*100;$('chg').innerHTML=`<span class="${c>=0?'up':'down'}">${c>=0?'▲':'▼'} ${c.toFixed(2)}%</span> this session`}
+$('bal').textContent=fmt(S.usdt);$('btcbal').textContent=S.btc.toFixed(6)+' BTC held';
+const eq=S.usdt+S.btc*price;$('equity').textContent=fmt(eq);
+const pnl=eq-S.cap;$('pnl').innerHTML=`<span class="${pnl>=0?'up':'down'}">${pnl>=0?'+':''}${fmt(pnl)}</span> vs capital · realized ${fmt(S.realized)}`;
+$('status').textContent=S.running?'Running':'Stopped';$('status').className='big '+(S.running?'up':'');
+$('trades').textContent=S.trades+' trades';draw()}
+function draw(){const c=$('chart'),x=c.getContext('2d');x.clearRect(0,0,800,360);if(hist.length<2)return;
+const mn=Math.min(...hist),mx=Math.max(...hist),pad=(mx-mn)*.1||1;
+x.strokeStyle='#2a3446';S.levels.forEach(l=>{const y=340-(l.p-(mn-pad))/((mx+pad)-(mn-pad))*320;x.beginPath();x.moveTo(0,y);x.lineTo(800,y);x.stroke()});
+x.strokeStyle='#f0b90b';x.lineWidth=3;x.beginPath();
+hist.forEach((p,i)=>{const px=i/(hist.length-1)*800,py=340-(p-(mn-pad))/((mx+pad)-(mn-pad))*320;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke()}
+function tickBot(){if(!S.running||!price)return;const per=S.cap/Math.max(2,+$('grids').value);
+S.levels.forEach(l=>{if(l.side==='buy'&&!l.filled&&price<=l.p&&S.usdt>=per*.99){
+const amt=Math.min(per,S.usdt),qty=amt/price;S.usdt-=amt;S.btc+=qty;l.filled=true;l.qty=qty;l.cost=amt;S.trades++;
+log(`🟢 BUY ${qty.toFixed(6)} BTC @ ${fmt(price)} (${fmt(amt)})`)}
+if(l.side==='sell'&&price>=l.p){const buy=S.levels.filter(b=>b.filled&&b.p<l.p).sort((a,b)=>b.p-a.p)[0];
+if(buy&&S.btc>=buy.qty){const rev=buy.qty*price,prof=rev-buy.cost;S.btc-=buy.qty;S.usdt+=rev;S.realized+=prof;buy.filled=false;S.trades++;
+log(`🔴 SELL ${buy.qty.toFixed(6)} BTC @ ${fmt(price)} · grid profit <b class="${prof>=0?'up':'down'}">${fmt(prof)}</b>`)}}});
+renderLevels();save()}
+async function fetchPrice(){const srcs=[
+async()=>{const r=await fetch('https://api.coinbase.com/v2/prices/BTC-USD/spot');return +(await r.json()).data.amount},
+async()=>{const r=await fetch('https://api.kraken.com/0/public/Ticker?pair=XBTUSD');return +(await r.json()).result.XXBTZUSD.c[0]},
+async()=>{const r=await fetch('https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd');return (await r.json()).bitcoin.usd}];
+for(const s of srcs){try{const p=await s();if(p>0){price=p;if(!firstPrice)firstPrice=p;hist.push(p);hist=hist.slice(-120);tickBot();render();return}}catch(e){}}
+$('chg').textContent='price feed offline — retrying'}
+$('startBtn').onclick=()=>{if(!price)return alert('Waiting for live price…');
+if(!S.levels.length||confirm('Rebuild grid around current price?')){S.cap=+$('cap').value;if(S.trades===0)S.usdt=S.cap;buildLevels()}
+S.running=true;log('▶ Bot started · '+$('grids').value+' grids · ±'+$('range').value+'%');save();render()};
+$('stopBtn').onclick=()=>{S.running=false;log('■ Bot stopped');save();render()};
+$('resetBtn').onclick=()=>{if(!confirm('Reset paper account?'))return;S={usdt:+$('cap').value,btc:0,cap:+$('cap').value,running:false,levels:[],log:[],trades:0,realized:0};log('Account reset to '+fmt(S.cap));save();renderLevels();render()};
+if(S.log.length)$('logList').innerHTML=S.log.map(x=>`<div>${x}</div>`).join('');
+renderLevels();render();fetchPrice();setInterval(fetchPrice,4000);
+</script></body></html>
